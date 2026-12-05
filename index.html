@@ -691,6 +691,24 @@ function destroyCharts() {
 const SOH_OVERRIDE = {
   // 'Exact Cluster Name': 'Nitesh Gehlot',
 };
+// Month-wise ownership changes. A cluster whose name contains `match` belongs
+// to `head` for data months on/after `from` (YYYY-MM); earlier months keep the
+// regular mapping below, so historical months are unchanged.
+const SOH_DATED_OVERRIDES = [
+  { match:'lucknow', head:'Nitesh Gehlot', from:'2026-12' },   // Lucknow: Ankit Singh up to Nov 2026, Nitesh Gehlot from Dec 2026
+];
+// "YYYY-MM" of the month currently loaded. Uses the payload's meta.month
+// ("December 2026"); falls back to the selected month tab, taking the most
+// recent such month that is not in the future.
+function sohDataMonth(){
+  const p = parseMonthLabel(RAW && RAW.meta && RAW.meta.month);
+  if (p) return p.year + '-' + String(p.month).padStart(2, '0');
+  const i = MONTH_NAMES.indexOf(String(currentMonthKey || '').toLowerCase());
+  if (i < 0) return null;
+  const now = new Date();
+  const y = (i + 1 > now.getMonth() + 1) ? now.getFullYear() - 1 : now.getFullYear();
+  return y + '-' + String(i + 1).padStart(2, '0');
+}
 const SOH_REGIONS = [
   { head:'Nitesh Gehlot', label:'Madhya Pradesh', cities:['indore','bhopal','jabalpur','gwalior','ujjain','sagar','ratlam','dewas','satna','rewa','katni','chhindwara','burhanpur','khandwa','khargone','morena','singrauli','vidisha','guna','shivpuri','mandsaur','neemuch','betul','damoh','hoshangabad','narmadapuram','sehore','chhatarpur','balaghat','seoni'] },
   { head:'Rohan Surve', label:'Maharashtra', cities:['mumbai','navi mumbai','thane','kalyan','vasai','virar','panvel','pune','pimpri','chinchwad','nagpur','nashik','nasik','aurangabad','sambhajinagar','solapur','amravati','kolhapur','sangli','satara','jalgaon','akola','latur','ahmednagar','ahilyanagar','nanded','dhule','chandrapur','parbhani','beed','ratnagiri','wardha','yavatmal','osmanabad','dharashiv','jalna','washim','gondia','bhandara','hingoli','buldhana','nandurbar'] },
@@ -701,6 +719,9 @@ const SOH_LIST = [...SOH_REGIONS.map(r=>r.head), DEFAULT_SOH];
 function sohForCluster(name){
   if (SOH_OVERRIDE[name]) return SOH_OVERRIDE[name];
   const n = String(name||'').toLowerCase();
+  const ym = sohDataMonth();
+  if (ym) for (const o of SOH_DATED_OVERRIDES)
+    if (ym >= o.from && n.indexOf(o.match) !== -1) return o.head;
   for (const reg of SOH_REGIONS)
     for (const city of reg.cities)
       if (n.indexOf(city) !== -1) return reg.head;
