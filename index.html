@@ -309,8 +309,8 @@ tbody tr:last-child td{border-bottom:0}
       <div class="eye">Field operations · live</div>
       <h1>Cost per visit <em id="hdr-month">— loading</em></h1>
       <div class="month-tabs" role="tablist" id="month-tabs">
-        <button class="month-tab" data-month="october">October</button>
-        <button class="month-tab active" data-month="november">November</button>
+        <button class="month-tab" data-month="november">November</button>
+        <button class="month-tab active" data-month="december">December</button>
       </div>
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="overview">B2C Overview</button>
@@ -354,10 +354,10 @@ tbody tr:last-child td{border-bottom:0}
 // Paste your Apps Script web app URLs here after deploying WebApp.gs — one per month.
 // Until you do, the dashboard renders from embedded sample data.
 const MONTH_URLS = {
-  october:  "https://script.google.com/macros/s/AKfycbxiq5XPEI6wnS4BXJGr93CBw1YssvbuFF2NMjf6-k1GUkCnpmYm6JQ7fsiTheyuymaQ/exec",
-  november: "https://script.google.com/macros/s/AKfycbzwRv4tLJp_E-yu8QIL2qzRBepce7en_8JdKCaWYYiIzdhGhZZ7ZaZA-RJQj_qt0zv4mg/exec"
+  november: "https://script.google.com/macros/s/AKfycbzwRv4tLJp_E-yu8QIL2qzRBepce7en_8JdKCaWYYiIzdhGhZZ7ZaZA-RJQj_qt0zv4mg/exec",
+  december: "https://script.google.com/macros/s/AKfycbybslu3Y2OxkfR-7dcZptmEsnHQoNgRg4hl27ARG7Hp-NNN_zxBht8VlFJCaODFCZ7o-g/exec"
 };
-let currentMonthKey = "november";
+let currentMonthKey = "december";
 const WEB_APP_URL = MONTH_URLS[currentMonthKey];   // ← kept for backward-compat with any code referencing it
 
 // ═════════════════════════════════════════════════════════════════════════════
