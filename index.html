@@ -4642,7 +4642,7 @@ const RENDER = { overview: renderOverview, quadrant: renderQuadrant, clusters: r
 //   Not working : zero visits, or a PM SH under 2 visits per available day
 //   Group CPV   : total cost ÷ total visits, never an average of CPVs
 // ═════════════════════════════════════════════════════════════════════════════
-let ciState = { sel: new Set(), newDays: 30, minAvail: 7, lowVpd: 2, sort: "nwCost", asc: false, xSort: "cost", xAsc: false, status: "action", who: "both", byName: true };
+let ciState = { sel: new Set(), newDays: 30, minAvail: 7, lowVpd: 2, sort: "nwCost", asc: false, xSort: "full", xAsc: false, status: "action", who: "both", byName: true };
 const CI_OLD = "#3949AB", CI_NEW = "#D97706", CI_MUTE = "#8A94A6";
 const ciNorm = s => String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, " ");
 const ciDiv  = (a, b) => (b > 0 ? a / b : null);
@@ -4680,7 +4680,7 @@ function ciBuild() {   // old / new, days and flag are the sheet's own columns
   const F = { "check data": "check", "exited": "exited", "just joined": "justjoined", "zero visits": "zero", "low visits": "low", "on b2b work": "b2bwork" };
   return ciSource().rows.map(r => {
     const c = +r.cost || 0, v = +r.visits || 0, h = +r.helper || 0, bb = +r.b2b || 0, a = +r.avail || 0, st = F[ciNorm(r.flag)] || "ok";
-    const o = { code: r.code, name: r.name, cluster: String(r.cluster || "—").trim(), type: r.type || "", doj: r.doj, cost: c, visits: v, helper: h, b2b: bb, nhc: +r.nhc || 0, avail: a,
+    const o = { code: r.code, name: r.name, cluster: String(r.cluster || "—").trim(), type: r.type || "", doj: r.doj, cost: c, visits: v, helper: h, b2b: bb, nhc: +r.nhc || 0, full: r.total === undefined ? null : +r.total || 0, fcpv: r.total === undefined ? null : ciDiv(+r.total || 0, v), avail: a,
                 vpd: a > 0 ? v / a : null, cpv: ciDiv(c, v), kind: ciNorm(r.kind) === "new" ? "new" : "old", status: st, byName: r.matchedBy === "Name" };
     const hp = (h ? " + " + h + " helper visits" : "") + (bb ? "; also " + bb + " B2B visits" : "");
     o.why = st === "zero" ? "No B2C visits in " + a + " available days" + (bb ? "; " + bb + " B2B visits" : "") : st === "b2bwork" ? "Booked as B2C but did " + bb + " B2B visits" : st === "low" ? ((v + h) / Math.max(1, a)).toFixed(1) + " a day: " + v + " own" + hp
@@ -4778,13 +4778,13 @@ function ciDraw() {
     <div class="ci-kpi">
       ${tile("Old SH CPV", ciRs(ciCpv(P.old)), sub(P.old), CI_OLD)}
       ${tile("New SH CPV", ciRs(ciCpv(P.nw)), sub(P.nw), "#B45309")}
-      ${tile("Paid, not working", ciShort(T.idle.cost), `${T.zero.n} zero visits · ${T.low.n} low visits · ${share(T.idle.cost, T.all.cost)} of SH cost`, "var(--danger)")}
+      ${tile("Paid, not working", ciShort(T.idle.cost), `${T.zero.n} zero visits · ${T.low.n} low visits · their salary + toolkit`, "var(--danger)")}
       ${tile("EMP code to check", T.check.n + " SHs", `${ciShort(T.check.cost)} · cannot be judged yet`)}
     </div>
     <div class="ci-charts">
       <div class="card"><h3>Cost by type</h3><div class="desc">CPV - B2C Actuals · adds up to ${ciRs(B.costSheet)}</div>
         ${K.map(k => `<div class="ci-go"><b>${k[0]}</b><div><i style="width:${Math.abs(k[1]) / kMax * 100}%;background:${CI_OLD}"></i></div><span><b>${k[1] < 0 ? "−" + ciShort(-k[1]) : ciShort(k[1])}</b> · ${share(k[1], B.costSheet)}</span></div>`).join("")}</div>
-      <div class="card"><h3>SH cost by working status</h3><div class="desc">Each SH (PM, CM, Assure) is in one group only · adds up to ${ciRs(T.all.cost)}</div>
+      <div class="card"><h3>SH cost by working status</h3><div class="desc">Salary + toolkit · each SH (PM, CM, Assure) is in one group only · adds up to ${ciRs(T.all.cost)}</div>
         ${G.map(g => `<div class="ci-go"><b>${g[0]}</b><div><i style="width:${g[1].cost / max * 100}%;background:${g[2]}"></i></div><span><b>${ciShort(g[1].cost)}</b> · ${g[1].n} SHs</span></div>`).join("")}</div>
     </div>
     <div class="tbl-wrap" style="margin-bottom:22px"><div class="tbl-head"><h3>Cluster by cluster${ciState.sel.size > 1 ? ", with combined total" : ""}</h3><div class="controls"><button class="ci-btn" id="ci-csv1">Download CSV</button></div></div>
@@ -4822,7 +4822,7 @@ const ciCols1 = [
 const ciCols2 = [
   { k: "statusL", l: "Status", left: 1 }, { k: "name", l: "SH name", left: 1 }, { k: "code", l: "EMP code", left: 1 }, { k: "cluster", l: "Cluster", left: 1 }, { k: "type", l: "Type", left: 1 },
   { k: "kindL", l: "Old / new", left: 1 }, { k: "doj", l: "DOJ", left: 1 }, { k: "avail", l: "Days available", f: inr }, { k: "visits", l: "Visits", f: inr }, { k: "helper", l: "Helper visits", f: inr }, { k: "b2b", l: "B2B visits", f: inr },
-  { k: "vpd", l: "Visits / day", f: v => v === null ? "—" : v.toFixed(1) }, { k: "cost", l: "Salary + toolkit", f: ciRs }, { k: "cpv", l: "CPV (salary + toolkit)", f: ciRs }, { k: "why", l: "Why it is here", left: 1 },
+  { k: "vpd", l: "Visits / day", f: v => v === null ? "—" : v.toFixed(1) }, { k: "full", l: "SH cost", f: ciRs }, { k: "fcpv", l: "CPV", f: ciRs }, { k: "why", l: "Why it is here", left: 1 },
 ];
 const CI_STATUS = { zero: ["Zero visits", "bad"], low: ["Low visits", "warn"], check: ["Check data", "b2b"], justjoined: ["Just joined", ""], exited: ["Exited", ""], b2bwork: ["On B2B work", "b2b"], ok: ["OK", "good"] };
 function ciSort(rows, k, asc) {
@@ -4855,7 +4855,7 @@ function ciTable2(rows) {
   const list = rows.filter(r => r.kind !== "nocost" && (ciState.who === "both" || (ciState.who === "nhc" ? r.nhc > 0 : r.kind === ciState.who)) && (s === "every" || (s === "action" ? r.status === "zero" || r.status === "low" : r.status === s)))
     .map(r => Object.assign({}, r, { statusL: CI_STATUS[r.status][0], kindL: r.kind === "new" ? "New" : "Old" }));
   ciLast2 = ciSort(list, ciState.xSort, ciState.xAsc);
-  const tc = list.reduce((x, r) => x + r.cost, 0), tv = list.reduce((x, r) => x + r.visits, 0);
+  const tc = list.reduce((x, r) => x + (r.full || 0), 0), tv = list.reduce((x, r) => x + r.visits, 0);
   document.getElementById("ci-t2n").textContent = `· ${list.length} SHs · ${ciShort(tc)} · ${inr(tv)} visits · CPV ${ciRs(ciDiv(tc, tv))}`;
   const el = document.getElementById("ci-t2");
   el.innerHTML = `<thead><tr>${ciCols2.map(c => ciTh(c, ciState.xSort, ciState.xAsc)).join("")}</tr></thead><tbody>${ciLast2.length ? ciLast2.map(r => `<tr>${ciCols2.map(c =>
