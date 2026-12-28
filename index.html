@@ -385,7 +385,7 @@ tbody tr:last-child td{border-bottom:0}
 // Until you do, the dashboard renders from embedded sample data.
 const MONTH_URLS = {
   november: "https://script.google.com/macros/s/AKfycbzwRv4tLJp_E-yu8QIL2qzRBepce7en_8JdKCaWYYiIzdhGhZZ7ZaZA-RJQj_qt0zv4mg/exec",
-  december: "https://script.google.com/macros/s/AKfycbzS7lxrnOD6RtdEswywSO0bMrWE_pCGzj6MzKujRZGBptQnZT61uktpNkJelwnIdFgy/exec"
+  december: "https://script.google.com/macros/s/AKfycbyKQz98DWWKhAaCV4MHY8OwSVwbI4eLxVD8Is3mnI9qZTSzPly7QHX7Lft20d1Fd2Cr/exec"
 };
 let currentMonthKey = "december";
 const WEB_APP_URL = MONTH_URLS[currentMonthKey];   // ← kept for backward-compat with any code referencing it
@@ -4601,7 +4601,7 @@ const RENDER = { overview: renderOverview, quadrant: renderQuadrant, clusters: r
 // SH COST IMPACT  (new tab — read-only add-on, existing tabs are not touched)
 // Uses only what the dashboard already loads:
 //   DATA.cpvBreakdown → reported cost / visits / CPV per cluster (same bdAgg as CPV Breakdown)
-//   DATA.shCosts      → cost and visits per SH (same totalCost as Cluster SH Costs)
+//   ciSource()        → cost and visits per SH (see ciSource for the order of preference)
 //   DATA.shDailyAll   → only to check whether a zero-visit SH appears in the daily view
 // Definitions
 //   New joiner     : data date − DOJ < 30 days (same rule as the mastersheet "New SH"); cut-off is editable
@@ -4628,8 +4628,47 @@ function ciDates() {
 }
 const ciDayDiff = (a, b) => Math.round((a - b) / 86400000);
 
+// ── which SH list to use ──
+//   1. RAW.oldNewSH  : rows of the sheet tab Old_New_SH_Summary (exact match with the sheet; needs addOldNewSH in Apps Script)
+//   2. DATA.shCosts  : real SH costs
+//   3. DATA.shLevel  : older SH feed; only salary + toolkit are used, the 20% estimate is left out
+function ciSource() {
+  const B2B = r => ciNorm(r.team) === "b2b";
+  const sheet = Array.isArray(RAW && RAW.oldNewSH) ? RAW.oldNewSH : [];
+  if (sheet.length) return { key: "sheet", rows: sheet.filter(r => activeSoh === "all" || sohForCluster(r.cluster) === activeSoh)
+    .map(r => ({ empCode: r.code, name: r.name, cluster: r.cluster, category: r.type, doj: r.doj, group: ciNorm(r.status) === "active" ? "active" : "inactive",
+                 totalCost: +r.cost || 0, visits: +r.visits || 0, byNameSheet: r.matchedBy === "Name" })) };
+  if ((DATA.shCosts || []).length) return { key: "costs", rows: ciMergeSplit(DATA.shCosts.filter(r => !B2B(r))) };
+  const old = (DATA.shLevel || []).filter(r => !B2B(r)).map(r => Object.assign({}, r, { visits: +(r.total !== undefined ? r.total : r.visits) || 0, totalCost: (+r.salary || 0) + (+r.toolkit || 0), incentive: 0, reimbursement: 0 }));
+  return { key: old.length ? "level" : "none", rows: ciMergeSplit(old) };
+}
+// one SH can appear once per city (salary in the home cluster only): put his visits back on the salary row
+function ciMergeSplit(list) {
+  const cost = r => (r.totalCost !== undefined && r.totalCost !== null && r.totalCost !== "") ? +r.totalCost || 0 : (+r.salary || 0) + (+r.toolkit || 0);
+  const ok = r => { const c = ciNorm(r.empCode); return c && !/^(dummy|awaiting)/.test(c) ? c : ""; };
+  const home = {}, count = {}, out = [];
+  list.forEach(r => { const c = ok(r); if (c && r.group !== "no_master" && cost(r) > 0) count[c] = (count[c] || 0) + 1; });
+  const rows = list.map(r => Object.assign({}, r));
+  rows.forEach(r => { const c = ok(r); if (c && r.group !== "no_master" && cost(r) > 0 && count[c] === 1) home[c] = r; });
+  rows.forEach(r => { const c = ok(r), h = c && home[c]; if (h && h !== r && !(cost(r) > 0)) h.visits = (+h.visits || 0) + (+r.visits || 0); else out.push(r); });
+  return out;
+}
+function ciSourceNote(S) {
+  if (S.key === "sheet") return "SH data: Old_New_SH_Summary tab in the sheet (salary + toolkit).";
+  if (S.key === "costs") return "SH data: SH cost feed (salary, incentive, toolkit, reimbursement).";
+  const have = S.rows.filter(r => r.group === "active").length, need = (DATA.clusters || []).reduce((x, c) => x + (+c.activeShB2C || 0), 0);
+  return "SH data: older SH feed, salary + toolkit only. Visits can include helper (secondary) visits, so totals can differ from the Old_New_SH_Summary tab." +
+    (need && have < need * 0.95 ? ` This feed has ${have} of ${need} active SHs, so some SHs (often those with zero visits) are missing here.` : "");
+}
+function ciNoData() {
+  const M = (RAW && RAW.shCostsMeta) || {}, n = k => Array.isArray(RAW && RAW[k]) ? RAW[k].length + " rows" : "not sent";
+  return `<div class="ci-box" style="border-color:var(--warn);background:var(--warn-soft)"><b>The web app sent no SH-wise data for this month.</b>
+    <div style="margin-top:8px;font-size:12.5px;line-height:1.7">Old_New_SH_Summary: ${n("oldNewSH")} · SH cost feed: ${n("shCosts")} · older SH feed: ${n("shLevel")} · CPV breakdown: ${n("cpvBreakdown")}<br>
+    Salary tab the script looked for: ${escHtml(M.salaryTab || "not stated")}${RAW && RAW.shCostsError ? "<br>Error: " + escHtml(RAW.shCostsError) : ""}</div></div>`;
+}
+
 function ciBuild() {
-  const D = ciDates(), src = DATA.shCosts || [];
+  const D = ciDates(), S0 = ciSource(), src = S0.rows;
   const cost = r => (r.totalCost !== undefined && r.totalCost !== null && r.totalCost !== "") ? +r.totalCost || 0
     : (+r.salary || 0) + (+r.incentive || 0) + (+r.toolkit || 0) + (+r.reimbursement || 0);
   const noSalary = {}, daily = {}, nameCount = {}, codeCount = {};
@@ -4638,7 +4677,7 @@ function ciBuild() {
     if (r.group === "no_master") noSalary[n] = (noSalary[n] || 0) + (+r.visits || 0);
     else { nameCount[n] = (nameCount[n] || 0) + 1; if (c) codeCount[c] = (codeCount[c] || 0) + 1; }
   });
-  (DATA.shDailyAll || []).forEach(r => { const n = ciNorm(r.name); daily[n] = (daily[n] || 0) + (+r.total || 0); });
+  if (S0.key === "costs") (DATA.shDailyAll || []).forEach(r => { const n = ciNorm(r.name); daily[n] = (daily[n] || 0) + (+r.total || 0); });
   // Placeholder / old codes: a paid SH with 0 visits takes the visits logged under the same name
   // without a salary, only when exactly one paid SH has that name. Visits move, none are created.
   const paid = {}, taken = {};
@@ -4648,7 +4687,7 @@ function ciBuild() {
     const n0 = ciNorm(r.name), moved = taken[n0] || 0;
     const c = cost(r), v = !moved ? (+r.visits || 0) : r.group === "no_master" ? 0 : (c > 0 ? moved : +r.visits || 0), doj = parseDojDate(r.doj), n = n0, code = ciNorm(r.empCode);
     const o = { code: r.empCode, name: r.name, cluster: String(r.cluster || "—").trim(), group: r.group, type: r.category || r.team || "", doj: r.doj, cost: c, visits: v,
-                salary: +r.salary || 0, nhc: +r.newHireCost || 0, byName: moved > 0 && r.group !== "no_master" && c > 0 };
+                salary: +r.salary || 0, nhc: +r.newHireCost || 0, byName: !!r.byNameSheet || (moved > 0 && r.group !== "no_master" && c > 0) };
     if (r.group === "no_master" || !(c > 0)) { o.kind = "nocost"; return o; }     // visits without a salary: never mixed into old / new CPV
     o.tenure = doj ? ciDayDiff(D.ref, doj) + 1 : null;
     o.kind = doj && ciDayDiff(D.ref, doj) < ciState.newDays ? "new" : "old";
@@ -4695,8 +4734,8 @@ function ciVerdict(a, base) {
 
 function renderCostImpact() {
   const app = document.getElementById("app");
-  if (!(DATA.shCosts || []).length) {
-    app.innerHTML = `<div class="section" style="margin-top:0"><h2>SH cost impact</h2>${extrasDiagHtml()}</div>`;
+  if (!ciSource().rows.length) {
+    app.innerHTML = `<div class="section" style="margin-top:0"><h2>SH cost impact</h2>${ciNoData()}</div>`;
     return;
   }
   const names = ciClusterNames();
@@ -4744,7 +4783,7 @@ function ciMatchNote(rows) {
 }
 function ciClusterNames() {
   const m = {};
-  (DATA.cpvBreakdown || []).concat(DATA.shCosts || []).forEach(r => { const c = String(r.cluster || "").trim(); if (c && !m[c.toLowerCase()]) m[c.toLowerCase()] = c; });
+  (DATA.cpvBreakdown || []).concat(ciSource().rows).forEach(r => { const c = String(r.cluster || "").trim(); if (c && !m[c.toLowerCase()]) m[c.toLowerCase()] = c; });
   return Object.values(m).sort((a, b) => a.localeCompare(b));
 }
 
@@ -4784,7 +4823,7 @@ function ciDraw() {
     ${ciHighHtml(table, ciAgg(every))}
     <div class="tbl-wrap" style="margin-bottom:6px"><div class="tbl-head"><h3>Cluster split${ciState.sel.size > 1 ? " and combined total" : ""}</h3><div class="controls"><button class="ci-btn" id="ci-csv1">Download CSV</button></div></div>
       <div style="overflow-x:auto"><table class="ci-tbl" id="ci-t1"></table></div></div>
-    <p class="ci-note">Reported columns come from the CPV sheet and include bike, vendor and scheduler cost. Old and new columns use SH cost only (salary, incentive, toolkit, reimbursement), so the two CPVs are different by design. Another ${inr(T.noc.visits)} visits have no SH salary against them (vendors, unmatched codes, ₹0 salary) and are kept out of old and new CPV. ${ciMatchNote(rows)}Salary transfers are in the reported CPV only. Hover a status to see its rule.</p>
+    <p class="ci-note">Reported columns come from the CPV sheet and include bike, vendor and scheduler cost. Old and new columns use SH cost only, so the two CPVs are different by design. ${escHtml(ciSourceNote(ciSource()))} ${T.noc.visits ? `Another ${inr(T.noc.visits)} visits have no SH salary against them (vendors, unmatched codes, ₹0 salary) and are kept out of old and new CPV. ` : ""}${ciMatchNote(rows)}Salary transfers are in the reported CPV only. Hover a status to see its rule.</p>
     <div class="tbl-wrap" style="margin-top:22px"><div class="tbl-head"><h3>SH list <span id="ci-t2n" style="font-weight:500;opacity:.8"></span></h3><div class="controls">
       <select id="ci-who" class="search" style="width:auto" aria-label="Old or new SHs">${[["both", "Old + new SHs"], ["new", "New SHs only"], ["old", "Old SHs only"]].map(o => `<option value="${o[0]}"${ciState.who === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select>
       <select id="ci-status" class="search" style="width:auto">${[["action", "Zero + low visits"], ["zero", "Zero visits"], ["low", "Low visits"], ["check", "Check data"], ["justjoined", "Just joined"], ["exited", "Exited"], ["every", "All SHs"]].map(o => `<option value="${o[0]}"${ciState.status === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select>
