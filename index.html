@@ -4702,8 +4702,6 @@ const CI_ITEMS = [["salary", "Salary"], ["toolkit", "Toolkit"], ["reimb", "Reimb
 function ciSplit(keep) {
   const z = () => ({ n: 0, cost: 0, visits: 0, salary: 0, toolkit: 0, reimb: 0, incentive: 0, bike: 0, scheduler: 0, transfer: 0 }), o = { old: z(), nw: z(), ven: z() };
   ((RAW && RAW.oldNewClusters) || []).filter(c => keep(ciNorm(c.cluster))).forEach(c => Object.keys(o).forEach(k => Object.keys(o[k]).forEach(f => { o[k][f] += +(c[k] || {})[f] || 0; })));
-  const near = ((RAW && RAW.oldNewClusters) || []).filter(c => keep(ciNorm(c.cluster))), sm = f => near.reduce((t, c) => t + (+c[f] || 0), 0);
-  o.old.nhc = sm("nhcOld"); o.nw.nhc = sm("nhc") - sm("nhcOld");   // New Hiring Cost, already inside salary
   Object.values(o).forEach(g => Object.keys(g).forEach(f => { if (Math.abs(g[f]) < 0.5) g[f] = 0; }));   // no "-0"
   return o;
 }
@@ -4777,7 +4775,7 @@ function ciDraw() {
     <div class="ci-src">Old and new SHs, on the same total cost as CPV - B2C Actuals</div>
     <div class="ci-kpi">
       ${tile("Old SH CPV", ciRs(ciCpv(P.old)), sub(P.old), CI_OLD)}
-      ${tile("New SH CPV", ciRs(ciCpv(P.nw)), sub(P.nw), "#B45309")}
+      ${tile("New SH CPV", ciRs(ciCpv(P.nw)), sub(P.nw) + ` · includes New Hiring Cost ${ciShort(B.nhc)}`, "#B45309")}
       ${tile("Paid, not working", ciShort(T.idle.cost), `${T.zero.n} zero visits · ${T.low.n} low visits · their salary + toolkit`, "var(--danger)")}
       ${tile("EMP code to check", T.check.n + " SHs", `${ciShort(T.check.cost)} · cannot be judged yet`)}
     </div>
