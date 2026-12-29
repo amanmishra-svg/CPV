@@ -344,6 +344,13 @@ tbody tr:last-child td{border-bottom:0}
 .ci-stk.av u{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
 .ci-grp p{margin:-2px 0 8px 132px;font-size:11.5px;color:var(--ink-3)}
 @media (max-width:760px){.ci-parts{grid-template-columns:minmax(0,1fr)}.ci-ln{grid-template-columns:92px minmax(0,1fr) auto}.ci-grp p{margin-left:0}}
+.ci-why{margin-bottom:16px;border-left:4px solid var(--ss-amber)}
+.ci-why>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.ci-why>div:first-of-type{border-top:0}
+.ci-why>div>b{color:var(--ss-navy)}
+.ci-tbl td.big{font-weight:700;color:var(--ss-navy)}.ci-tbl tr.tot td.big{color:#fff}
+.ci-tbl td.why{white-space:normal;min-width:190px;font-size:11.5px;line-height:1.4}
+
 </style>
 </head>
 <body>
@@ -4776,6 +4783,8 @@ function ciDraw() {
   const B = bdAgg((DATA.cpvBreakdown || []).filter(b => key.has(ciNorm(b.cluster))));
   const P = ciSplit(k => key.has(k)), noSplit = !((RAW && RAW.oldNewClusters) || []).length;
   const tile = (l, v, s, c) => `<div class="cost-tile"><div class="lbl">${l}</div><div class="val"${c ? ` style="color:${c}"` : ""}>${v}</div><div class="pct">${s}</div></div>`;
+  const A = bdAgg(DATA.cpvBreakdown || []);   // all clusters, to compare with
+  table.forEach(r => { Object.assign(r, ciReason(r, A.cpv), { idleC: ciSum(ciViews(rows).idle.filter(x => ciNorm(x.cluster) === ciNorm(r.cluster)), x => x.full) }); });
   const V = ciViews(rows), n = k => V[k].length, idleCost = V.idle.reduce((t, r) => t + (r.full || 0), 0);
   document.getElementById("ci-body").innerHTML = `
     <div class="ci-kpi ci-seven">
@@ -4788,13 +4797,14 @@ function ciDraw() {
       ${tile("<em>7</em>Clusters combined", String(on.length), on.length === names.length ? "choose clusters at the top" : escHtml(on.slice(0, 4).join(" + ")) + (on.length > 4 ? " and more" : ""))}
     </div>
     ${noSplit ? `<div class="card" style="margin-bottom:12px;border-color:var(--warn)"><b>Old and new SH CPV need the latest WebApp.gs.</b> Paste it in Apps Script, then Deploy → Manage deployments → pencil → New version.</div>` : ""}
+    ${ciWhy(rows, table, B, P, A)}
     ${ciCharts(rows, table, B, P)}
-    <div class="tbl-wrap" style="margin-bottom:22px"><div class="tbl-head"><h3>Points 3, 4, 5 and 7: cluster by cluster</h3><div class="controls"><button class="ci-btn" id="ci-csv1">Download CSV</button></div></div>
+    <div class="tbl-wrap" style="margin-bottom:22px"><div class="tbl-head"><h3>Cluster by cluster: full cost and visits</h3><div class="controls"><button class="ci-btn" id="ci-csv1">Download CSV</button></div></div>
       <div style="overflow:auto;max-height:440px"><table class="ci-tbl" id="ci-t1"></table></div></div>
-    <div class="tbl-wrap"><div class="tbl-head"><h3>Points 2 and 6: names and their cost</h3><div class="controls"><button class="ci-btn" id="ci-csv2">Download CSV</button></div></div>
+    <div class="tbl-wrap"><div class="tbl-head"><h3>Person by person: cost and visits</h3><div class="controls"><button class="ci-btn" id="ci-csv2">Download CSV</button></div></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px">${CI_VIEWS.map(v => `<button class="ci-chip" data-v="${v[0]}">${v[1]} (${n(v[0])})</button>`).join("")}<span id="ci-t2n" style="font-size:12.5px;font-weight:600;color:var(--ink-2)"></span></div>
       <div style="overflow:auto;max-height:560px"><table class="ci-tbl" id="ci-t2"></table></div></div>
-    <p class="ci-note"><b>New SH</b> = joined under ${ciState.newDays} days ago. <b>Not working</b> = zero visits, or a PM SH under ${ciState.lowVpd} visits a day (helper visits count as work). <b>EMP code to check</b> = code missing or shared, so visits cannot be matched. CPV comes from CPV - B2C Actuals (PM + Assure); New Hiring Cost is inside New SH cost.${P.ven.visits ? ` Vendor is separate: ${ciRs(P.ven.cost)} for ${inr(P.ven.visits)} visits.` : ""}</p>`;
+    <p class="ci-note"><b>New SH</b> = joined under ${ciState.newDays} days ago. <b>Not working</b> = zero visits, or a PM SH under ${ciState.lowVpd} visits a day (helper visits count as work). <b>EMP code to check</b> = code missing or shared, so visits cannot be matched. CPV comes from CPV - B2C Actuals (PM + Assure); New Hiring Cost is inside New SH cost. <b>Why</b> compares each cluster with the all-cluster CPV.${P.ven.visits ? ` Vendor is separate: ${ciRs(P.ven.cost)} for ${inr(P.ven.visits)} visits.` : ""}</p>`;
   ciTable1(table, T, B, P); ciTable2(rows, B);
   document.querySelectorAll(".ci-chip[data-v]").forEach(b => b.addEventListener("click", () => { ciState.view = b.dataset.v; ciTable2(rows, B); }));
   document.getElementById("ci-csv1").addEventListener("click", () => ciCsv("cluster_split", ciCols1.map(c => c.l2 || c.l), ciLast1.map(r => ciCols1.map(c => r[c.k]))));
@@ -4806,6 +4816,26 @@ const CI_C = { old: "#3949AB", hire: "#D98A00", nw: "#B4470F", ven: "#0E9384", o
 const ciPct = (x, y) => y > 0 ? (x / y * 100).toFixed(0) + "%" : "—";
 const ciSum = (l, f) => l.reduce((t, r) => t + (f(r) || 0), 0);
 const ciBy = (l, key) => { const m = {}; l.forEach(r => (m[r[key]] = m[r[key]] || []).push(r)); return m; };
+// how far a cluster is from the all-cluster CPV, and which group causes it. The three parts add up to the gap exactly.
+function ciReason(r, avg) {
+  if (r.rCpv === null || !(r.rVis > 0)) return { gap: null, extra: r.rCost, why: r.rCost > 0 ? "Cost but no PM visits" : "No cost" };
+  if (!(r.rCost > 0)) return { gap: null, extra: 0, why: "Visits but no cost" };
+  const p = [["old SHs", r.oc - r.ov * avg], ["new SHs", r.nc - r.nv * avg], ["vendor & others", r.vc - r.vv * avg]].map(x => [x[0], x[1] / r.rVis]), gap = r.rCpv - avg, up = p.slice().sort((x, y) => y[1] - x[1])[0];
+  return { gap: gap, extra: r.rCost - r.rVis * avg, why: Math.abs(gap) < 1 ? "At the average" : gap > 0 ? `${ciRs(gap)} above: ${up[0]} add ${ciRs(up[1])}` : `${ciRs(-gap)} below` + (up[1] >= 5 ? `, but ${up[0]} add ${ciRs(up[1])}` : "") };
+}
+function ciWhy(rows, table, B, P, A) {
+  const V = ciViews(rows), vis = B.visitsAdj, base = ciCpv(P.old), out = [];
+  if (!(vis > 0) || base === null) return "";
+  const m = v => (v < 0 ? "reduce it by " : "add ") + ciRs(Math.abs(v)), nw = (P.nw.cost - P.nw.visits * base) / vis, ven = (P.ven.cost - P.ven.visits * base) / vis;
+  out.push(["Start", `An old SH visit costs <b>${ciRs(base)}</b>. New SHs ${m(nw)}${Math.abs(ven) >= 0.5 ? ` and vendor & others ${m(ven)}` : ""}. That makes <b>${ciRs(B.cpv)}</b>.`]);
+  if (P.nw.n && P.nw.cost > 0) out.push(["New SHs", `${P.nw.n} new SHs cost <b>${ciShort(P.nw.cost)}</b> (${ciPct(P.nw.cost, B.costSheet)} of cost) but did <b>${inr(P.nw.visits)} visits</b> (${ciPct(P.nw.visits, vis)} of visits). ${ciShort(B.nhc)} of this is New Hiring Cost.`]);
+  if (V.idle.length) { const g = Object.entries(ciBy(V.idle, "cluster")).map(([c, l]) => [c, l.length, ciSum(l, r => r.full)]).sort((x, y) => y[2] - x[2]);
+    out.push(["Not working", `${V.idle.length} SHs cost <b>${ciShort(ciSum(V.idle, r => r.full))}</b> with zero or low visits.${g.length > 1 ? " Highest: " + g.slice(0, 3).map(x => `${escHtml(x[0])} (${x[1]})`).join(", ") + "." : ""}`]); }
+  const t = table.filter(r => r.gap !== null && r.extra > 0).sort((x, y) => y.extra - x.extra).slice(0, 3);
+  if (ciState.sel.size) out.push(["Compare", `All clusters together are at ${ciRs(A.cpv)}, so this selection is <b>${Math.abs(B.cpv - A.cpv) < 1 ? "at the average" : ciRs(Math.abs(B.cpv - A.cpv)) + (B.cpv > A.cpv ? " above" : " below")}</b>.`]);
+  else if (t.length) out.push(["Clusters", `Spending most above ${ciRs(A.cpv)} a visit: ${t.map(r => `<b>${escHtml(r.cluster)}</b> (${ciShort(r.extra)} extra)`).join(", ")}.`]);
+  return `<div class="card ci-why"><h3>Why is the CPV ${ciRs(B.cpv)}?</h3>${out.map(x => `<div><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")}</div>`;
+}
 const ciKey = a => `<div class="ci-legend">${a.map(x => `<span><i style="background:${x[1]}"></i>${x[0]}</span>`).join("")}</div>`;
 const ciStack = (parts, max) => `<div class="ci-stk">${parts.filter(x => x[1] > 0).map(x => `<i title="${escHtml(x[0])}" style="width:${x[1] / max * 100}%;background:${x[2]}"></i>`).join("")}</div>`;
 function ciCharts(rows, table, B, P) {
@@ -4843,12 +4873,18 @@ const ciRow = (a, p) => ({ on: p.old.n, oc: p.old.cost, ov: p.old.visits, ocpv: 
 const ciNa = v => v === null ? "na" : ciRs(v), ci0 = v => ciRs(v === null ? 0 : v);   // no visits: same text as the sheet
 const ciAct = b => ({ rCost: b.costSheet, rVis: b.visitsAdj, rCpv: b.cpv, rNhc: b.nhc, rNh: b.nhcCpv, rEx: b.cpvExNhc });
 const ciCols1 = [
-  { k: "cluster", l: "Cluster", left: 1 }, { k: "rCost", l: "Total cost", f: ciShort }, { k: "rVis", l: "Visits", f: inr }, { k: "rCpv", l: "CPV", f: ciNa },
-  { k: "ocpv", l: "Old SH CPV", f: ciRs }, { k: "ncpv", l: "New SH CPV", f: ciRs }, { k: "rNhc", l: "New Hiring Cost", f: ciShort }, { k: "nwN", l: "Not working SHs", f: inr },
+  { k: "cluster", l: "Cluster", left: 1 },
+  { k: "rCost", l: "Cost", l2: "Total cost", f: ciShort, g: 1 }, { k: "rVis", l: "Visits", l2: "Total visits", f: inr }, { k: "rCpv", l: "CPV", l2: "CPV", f: ciNa, big: 1 },
+  { k: "oc", l: "Cost", l2: "Old SH cost", f: ciShort, g: 1 }, { k: "ov", l: "Visits", l2: "Old SH visits", f: inr }, { k: "ocpv", l: "CPV", l2: "Old SH CPV", f: ciRs, big: 1 },
+  { k: "nc", l: "Cost", l2: "New SH cost", f: ciShort, g: 1 }, { k: "rNhc", l: "Hiring cost in it", l2: "New Hiring Cost (inside new SH cost)", f: ciShort }, { k: "nv", l: "Visits", l2: "New SH visits", f: inr }, { k: "ncpv", l: "CPV", l2: "New SH CPV", f: ciRs, big: 1 },
+  { k: "vc", l: "Cost", l2: "Vendor & others cost", f: ciShort, g: 1 }, { k: "vv", l: "Visits", l2: "Vendor & others visits", f: inr },
+  { k: "nwN", l: "SHs", l2: "Not working SHs", f: inr, g: 1 }, { k: "idleC", l: "Cost", l2: "Not working cost", f: ciShort },
+  { k: "why", l: "Why", l2: "Why (against all-cluster CPV)", left: 1, g: 1 },
 ];
 const ciCols2 = [
   { k: "statusL", l: "Status", left: 1 }, { k: "name", l: "SH name", left: 1 }, { k: "code", l: "EMP code", left: 1 }, { k: "cluster", l: "Cluster", left: 1 }, { k: "kindL", l: "Old / new", left: 1 }, { k: "doj", l: "Joined", left: 1 },
-  { k: "avail", l: "Days this month", f: inr }, { k: "visits", l: "Visits", f: inr }, { k: "helper", l: "Helper visits", f: inr }, { k: "full", l: "Total cost", f: ciRs },
+  { k: "avail", l: "Days this month", f: inr }, { k: "visits", l: "Visits", f: inr }, { k: "helper", l: "Helper visits", f: inr },
+  { k: "nhc", l: "New Hiring Cost", f: v => v > 0 ? ciRs(v) : "—" }, { k: "full", l: "Total cost", f: ciRs }, { k: "fcpv", l: "CPV", f: ciRs }, { k: "adds", l: "Adds to CPV", f: v => v === null ? "—" : "₹" + v.toFixed(2) },
 ];
 const CI_STATUS = { zero: ["Zero visits", "bad"], low: ["Low visits", "warn"], check: ["Check data", "b2b"], justjoined: ["Just joined", ""], exited: ["Exited", ""], b2bwork: ["On B2B work", "b2b"], ok: ["OK", "good"] };
 function ciSort(rows, k, asc) {
@@ -4868,15 +4904,15 @@ function ciBindSort(el, kKey, aKey, again) {
 }
 function ciTable1(rows, T, B, P) {
   ciLast1 = ciSort(rows, ciState.sort, ciState.asc);
-  const cell = (c, r) => `<td class="${c.left ? "l" : ""}${c.g ? " gl" : ""}">${c.f ? c.f(r[c.k]) : escHtml(r[c.k])}</td>`;
-  const tot = Object.assign({ cluster: `Combined (${rows.length})` }, ciAct(B), ciRow(T, P));
+  const cell = (c, r) => `<td class="${c.left ? "l" : ""}${c.g ? " gl" : ""}${c.big ? " big" : ""}${c.k === "why" ? " why" : ""}">${c.f ? c.f(r[c.k]) : escHtml(r[c.k])}</td>`;
+  const tot = Object.assign({ cluster: `Combined (${rows.length})` }, ciAct(B), ciRow(T, P), { idleC: ciSum(rows, r => r.idleC), why: "" });
   const el = document.getElementById("ci-t1");
-  el.innerHTML = `<thead><tr>${ciCols1.map(c => ciTh(c, ciState.sort, ciState.asc)).join("")}</tr></thead>
+  el.innerHTML = `<thead><tr><th></th>${[["Total", 3], ["Old SHs", 3], ["New SHs", 4], ["Vendor & others", 2], ["Not working", 2], ["", 1]].map(x => `<th class="grp" colspan="${x[1]}">${x[0]}</th>`).join("")}</tr><tr>${ciCols1.map(c => ciTh(c, ciState.sort, ciState.asc)).join("")}</tr></thead>
     <tbody><tr class="tot">${ciCols1.map(c => cell(c, tot)).join("")}</tr>${ciLast1.map(r => `<tr>${ciCols1.map(c => cell(c, r)).join("")}</tr>`).join("")}</tbody>`;
   ciBindSort(el, "sort", "asc", () => ciTable1(rows, T, B, P));
 }
 function ciTable2(rows, B) {
-  const list = ciViews(rows)[ciState.view].map(r => Object.assign({}, r, { statusL: CI_STATUS[r.status][0], kindL: r.kind === "new" ? "New" : "Old" }));
+  const list = ciViews(rows)[ciState.view].map(r => Object.assign({}, r, { statusL: CI_STATUS[r.status][0], kindL: r.kind === "new" ? "New" : "Old", adds: B.visitsAdj > 0 && r.type !== "CM" ? (r.full || 0) / B.visitsAdj : null }));
   ciLast2 = ciSort(list, ciState.xSort, ciState.xAsc);
   document.querySelectorAll(".ci-chip[data-v]").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === ciState.view ? "true" : "false"));
   const tc = list.reduce((x, r) => x + (r.full || 0), 0), pm = list.reduce((x, r) => x + (r.type === "CM" ? 0 : r.full || 0), 0);
