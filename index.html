@@ -4642,7 +4642,7 @@ const RENDER = { overview: renderOverview, quadrant: renderQuadrant, clusters: r
 //   Not working : zero visits, or a PM SH under 2 visits per available day
 //   Group CPV   : total cost ÷ total visits, never an average of CPVs
 // ═════════════════════════════════════════════════════════════════════════════
-let ciState = { sel: new Set(), newDays: 30, minAvail: 7, lowVpd: 2, sort: "nwCost", asc: false, xSort: "full", xAsc: false, status: "action", who: "both", byName: true };
+let ciState = { sel: new Set(), newDays: 30, minAvail: 7, lowVpd: 2, sort: "nwCost", asc: false, xSort: "full", xAsc: false, nSort: "full", nAsc: false, grp: "late", status: "action", who: "both", byName: true };
 const CI_OLD = "#3949AB", CI_NEW = "#D97706", CI_MUTE = "#8A94A6";
 const ciNorm = s => String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, " ");
 const ciDiv  = (a, b) => (b > 0 ? a / b : null);
@@ -4779,6 +4779,7 @@ function ciDraw() {
       ${tile("Paid, not working", ciShort(T.idle.cost), `${T.zero.n} zero visits · ${T.low.n} low visits · their salary + toolkit`, "var(--danger)")}
       ${tile("EMP code to check", T.check.n + " SHs", `${ciShort(T.check.cost)} · cannot be judged yet`)}
     </div>
+    ${ciNewBlock(rows, P, B, tile)}
     <div class="ci-charts">
       <div class="card"><h3>Cost by type</h3><div class="desc">CPV - B2C Actuals · adds up to ${ciRs(B.costSheet)}</div>
         ${K.map(k => `<div class="ci-go"><b>${k[0]}</b><div><i style="width:${Math.abs(k[1]) / kMax * 100}%;background:${CI_OLD}"></i></div><span><b>${k[1] < 0 ? "−" + ciShort(-k[1]) : ciShort(k[1])}</b> · ${share(k[1], B.costSheet)}</span></div>`).join("")}</div>
@@ -4793,7 +4794,7 @@ function ciDraw() {
       <button class="ci-btn" id="ci-csv2">Download CSV</button></div></div>
       <div style="overflow:auto;max-height:560px"><table class="ci-tbl" id="ci-t2"></table></div></div>
     <p class="ci-note">New = joined under ${ciState.newDays} days ago. Not working = zero visits, or a PM SH under ${ciState.lowVpd} visits per available day, counting own + helper visits (CPV counts own B2C visits only); SHs booked as B2C but mostly doing B2B jobs are shown as On B2B work; SHs with under ${ciState.minAvail} available days are not judged, and CM SHs are flagged only at zero. Leave and training are not in this data, so confirm with the cluster owner. ${escHtml(ciSourceNote(ciSource()))} ${ciMatchNote(rows)}${T.noc.visits ? inr(T.noc.visits) + " visits with no SH salary (vendors, unmatched codes) are not counted. " : ""}Old and new SH CPV use the same cost items and visits as CPV - B2C Actuals (PM + Assure). ${P.ven.visits ? `The rest is vendor: ${ciRs(P.ven.cost)} for ${inr(P.ven.visits)} visits. ` : ""} Salary and toolkit are split by the mastersheet, reimbursement and bike by SH days, incentive and scheduler by visits, because the sheet has these only by cluster.</p>`;
-  ciTable1(table, T, B, P); ciTable2(rows);
+  ciTable1(table, T, B, P); ciTable2(rows); ciTable3(rows, B);
   document.getElementById("ci-who").addEventListener("change", e => {
     ciState.who = e.target.value;
     if (ciState.who !== "both") { ciState.status = "every"; document.getElementById("ci-status").value = "every"; }
@@ -4802,6 +4803,43 @@ function ciDraw() {
   document.getElementById("ci-status").addEventListener("change", e => { ciState.status = e.target.value; ciTable2(rows); });
   document.getElementById("ci-csv1").addEventListener("click", () => ciCsv("cluster_split", ciCols1.map(c => c.l2 || c.l), ciLast1.map(r => ciCols1.map(c => r[c.k]))));
   document.getElementById("ci-csv2").addEventListener("click", () => ciCsv("sh_list", ciCols2.map(c => c.l), ciLast2.map(r => ciCols2.map(c => r[c.k]))));
+}
+
+// ── new SHs: first 10 days and more than 10 days (same as Old_New_SH_Summary) ──
+const CI_DAYS10 = 10;
+const ciNew = (rows, late) => rows.filter(r => r.kind === "new" && r.type !== "CM" && r.full !== null && (late ? r.avail > CI_DAYS10 : r.avail <= CI_DAYS10));
+function ciNewBlock(rows, P, B, tile) {
+  const sum = (l, k) => l.reduce((t, r) => t + (r[k] || 0), 0), add = c => B.visitsAdj > 0 ? "adds ₹" + (c / B.visitsAdj).toFixed(1) + " to CPV" : "";
+  const a = ciNew(rows, false), b = ciNew(rows, true), bad = l => l.filter(r => r.status === "zero" || r.status === "low"), chk = l => l.filter(r => r.status === "check"), c = l => sum(l, "full"), x = bad(b), y = chk(b);
+  return `<div class="ci-src">New SHs: first ${CI_DAYS10} days and more than ${CI_DAYS10} days in system</div>
+    <div class="ci-kpi">
+      ${tile("All new SHs", a.length + b.length + " SHs", `${ciShort(P.nw.cost)} · ${add(P.nw.cost)}`, "#B45309")}
+      ${tile(`First ${CI_DAYS10} days`, a.length + " SHs", `${ciShort(c(a))} · ${add(c(a))}`)}
+      ${tile(`More than ${CI_DAYS10} days`, b.length + " SHs", `${ciShort(c(b))} · ${add(c(b))}`)}
+      ${tile(`More than ${CI_DAYS10} days, not working`, x.length + " SHs", `${ciShort(c(x))} · ${add(c(x))} · another ${y.length} have an EMP code to check`, "var(--danger)")}
+    </div>
+    <div class="tbl-wrap" style="margin-bottom:22px"><div class="tbl-head"><h3>New SHs by name</h3><div class="controls">
+      <select id="ci-grp" class="search" style="width:auto" aria-label="Days in system">${[["late", "More than 10 days"], ["early", "First 10 days"], ["all", "All new SHs"]].map(o => `<option value="${o[0]}"${ciState.grp === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select>
+      <button class="ci-btn" id="ci-csv3">Download CSV</button></div></div>
+      <div style="overflow:auto;max-height:420px"><table class="ci-tbl" id="ci-t3"></table></div></div>`;
+}
+let ciLast3 = [];
+const ciCols3 = [
+  { k: "statusL", l: "Status", left: 1 }, { k: "name", l: "SH name", left: 1 }, { k: "code", l: "EMP code", left: 1 }, { k: "cluster", l: "Cluster", left: 1 }, { k: "doj", l: "Joined", left: 1 },
+  { k: "avail", l: "Days in system", f: inr }, { k: "visits", l: "Visits", f: inr }, { k: "helper", l: "Helper visits", f: inr },
+  { k: "nhc", l: "New hiring cost (first 10 days)", f: ciRs }, { k: "other", l: "Other cost", f: ciRs }, { k: "full", l: "Total cost", f: ciRs }, { k: "adds", l: "Adds to CPV", f: v => "₹" + v.toFixed(2) },
+];
+function ciTable3(rows, B) {
+  const el = document.getElementById("ci-t3"), g = ciState.grp;
+  const list = (g === "all" ? ciNew(rows, true).concat(ciNew(rows, false)) : ciNew(rows, g === "late"))
+    .map(r => Object.assign({}, r, { statusL: CI_STATUS[r.status][0], other: r.full - r.nhc, adds: B.visitsAdj > 0 ? r.full / B.visitsAdj : 0 }));
+  ciLast3 = ciSort(list, ciState.nSort, ciState.nAsc);
+  el.innerHTML = `<thead><tr>${ciCols3.map(c => ciTh(c, ciState.nSort, ciState.nAsc)).join("")}</tr></thead><tbody>${ciLast3.length ? ciLast3.map(r => `<tr>${ciCols3.map(c =>
+    `<td class="${c.left ? "l" : ""}">${c.k === "statusL" ? `<span class="chip ${CI_STATUS[r.status][1]}">${r.statusL}</span>` : c.f ? c.f(r[c.k]) : escHtml(r[c.k])}</td>`).join("")}</tr>`).join("")
+    : `<tr><td class="l" colspan="${ciCols3.length}">No new SHs in this view for the selected clusters.</td></tr>`}</tbody>`;
+  ciBindSort(el, "nSort", "nAsc", () => ciTable3(rows, B));
+  document.getElementById("ci-grp").onchange = e => { ciState.grp = e.target.value; ciTable3(rows, B); };
+  document.getElementById("ci-csv3").onclick = () => ciCsv("new_sh_10_days", ciCols3.map(c => c.l), ciLast3.map(r => ciCols3.map(c => r[c.k])));
 }
 
 // ── tables ──
