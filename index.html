@@ -326,7 +326,9 @@ tbody tr:last-child td{border-bottom:0}
 .ci-seg{display:inline-flex;height:40px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
 .ci-seg button{border:0;border-right:1px solid var(--line);background:none;padding:0 14px;font:600 13px Inter,sans-serif;color:var(--ink-2);cursor:pointer}
 .ci-seg button:last-child{border-right:0}.ci-seg button[aria-pressed=true]{background:var(--ss-navy);color:#fff}
-.ci-cards{display:grid;gap:16px;margin-bottom:16px}.ci-cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}.ci-cards.three{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:22px}
+.ci-cards{display:grid;gap:16px;margin-bottom:16px}.ci-cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}.ci-cards.four{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}.ci-card.ven strong{color:#0B7A6E}.four .ci-card{padding:18px}.four dl{gap:18px}
+.ci-sum{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 18px;margin:0 0 22px;font-size:13px;color:var(--ink-2)}.ci-sum span{display:inline-block;margin-left:34px}.ci-sum b{color:var(--ink)}
+@media (max-width:1100px){.ci-cards.four{grid-template-columns:repeat(2,minmax(0,1fr))}.ci-sum span{display:block;margin:6px 0 0}}
 .ci-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 22px}
 .ci-card h3{margin:0;font-size:14px;color:var(--ink-2);font-weight:600}
 .ci-card strong{display:block;font-size:34px;line-height:1.15;margin:6px 0 12px;color:var(--ss-navy)}
@@ -335,7 +337,7 @@ tbody tr:last-child td{border-bottom:0}
 .ci-card.main{background:var(--ss-navy);border-color:var(--ss-navy)}.ci-card.main h3,.ci-card.main dt,.ci-card.main .ci-cell{color:#C9D2F0}.ci-card.main strong,.ci-card.main dd{color:#fff}.ci-card.main dl{border-color:rgba(255,255,255,.2)}
 .ci-card.early strong{color:#B45309}.ci-card.late strong{color:#B4470F}.ci-card.old strong{color:#3949AB}
 .ci-cell{font-size:11px;color:var(--ink-3);margin-top:12px}
-@media (max-width:760px){.ci-cards.two,.ci-cards.three{grid-template-columns:minmax(0,1fr)}.ci-seg{height:auto;flex-wrap:wrap}.ci-seg button{height:38px}}
+@media (max-width:760px){.ci-cards.two,.ci-cards.four{grid-template-columns:minmax(0,1fr)}.ci-seg{height:auto;flex-wrap:wrap}.ci-seg button{height:38px}}
 .ci-tbl td.big{font-weight:700;color:var(--ss-navy)}.ci-tbl tr.tot td.big{color:#fff}
 </style>
 </head>
@@ -4775,29 +4777,31 @@ function ciDraw() {
   const rows = ciBuild().filter(r => key.has(r.cluster.toLowerCase())), T = ciAgg(rows);
   const table = on.map(c => {
     const a = ciAgg(rows.filter(r => r.cluster.toLowerCase() === c.toLowerCase()));
-    return Object.assign({ cluster: c }, ciAct(bdAgg((DATA.cpvBreakdown || []).filter(b => ciNorm(b.cluster) === ciNorm(c)))), ciRow(a, ciSplit(k => k === ciNorm(c))), ciNew10(rows.filter(r => ciNorm(r.cluster) === ciNorm(c))));
+    return Object.assign({ cluster: c }, ciAct(bdAgg((DATA.cpvBreakdown || []).filter(b => ciNorm(b.cluster) === ciNorm(c)))), ciRow(a, ciSplit(k => k === ciNorm(c))), ciNew10(rows.filter(r => ciNorm(r.cluster) === ciNorm(c)), ciSplit(k => k === ciNorm(c))));
   });
   const B = bdAgg((DATA.cpvBreakdown || []).filter(b => key.has(ciNorm(b.cluster))));
   const P = ciSplit(k => key.has(k)), noSplit = !((RAW && RAW.oldNewClusters) || []).length;
   const tile = (l, v, s, c) => `<div class="cost-tile"><div class="lbl">${l}</div><div class="val"${c ? ` style="color:${c}"` : ""}>${v}</div><div class="pct">${s}</div></div>`;
-  const N = ciNew10(rows), cell = c => ciState.sel.size ? "" : `<div class="ci-cell">Sheet: ${c}</div>`;
+  const N = ciNew10(rows, P), cell = c => ciState.sel.size ? "" : `<div class="ci-cell">Sheet: ${c}</div>`;
   const card = (cls, l, v, a, c) => `<div class="ci-card ${cls}"><h3>${l}</h3><strong>${v}</strong><dl>${a.map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join("")}</dl>${cell(c)}</div>`;
   document.getElementById("ci-body").innerHTML = `
     <div class="ci-cards two">
       ${card("main", "Overall CPV with New Hiring Cost", ciNa(B.cpv), [["Total cost", ciShort(B.costSheet)], ["Visits", inr(B.visitsAdj)]], "C12, D12, E12")}
       ${card("main", "Overall CPV without New Hiring Cost", ci0(B.cpvExNhc), [["New Hiring Cost", ciShort(B.nhc)], ["It adds to CPV", ci0(B.nhcCpv)]], "F12, G12, H12")}
     </div>
-    <div class="ci-cards three">
+    <div class="ci-cards four">
       ${card("early", "New SH CPV, first 10 days", ciRs(N.ecpv), [["SHs", inr(N.en)], ["Cost", ciShort(N.ec)], ["Visits", inr(N.ev)]], "Q52, R52, T52")}
       ${card("late", "New SH CPV, over 10 days", ciRs(N.lcpv), [["SHs", inr(N.ln)], ["Cost", ciShort(N.lc)], ["Visits", inr(N.lv)]], "Q53, R53, T53")}
       ${card("old", "Old SH CPV", ciRs(ciCpv(P.old)), [["SHs", inr(P.old.n)], ["Cost", ciShort(P.old.cost)], ["Visits", inr(P.old.visits)]], "K12, L12, M12, N12")}
+      ${card("ven", "Vendor & others CPV", ciRs(ciCpv(P.ven)), [["Cost", ciShort(P.ven.cost)], ["Visits", inr(P.ven.visits)]], "S12, T12, U12")}
     </div>
+    <p class="ci-sum"><b>Visits:</b> ${inr(N.ev)} + ${inr(N.lv)} + ${inr(P.old.visits)} + ${inr(P.ven.visits)} = <b>${inr(B.visitsAdj)}</b><span><b>Cost:</b> ${ciRs(N.ec)} + ${ciRs(N.lc)} + ${ciRs(P.old.cost)} + ${ciRs(P.ven.cost)} = <b>${ciRs(B.costSheet)}</b></span></p>
     ${noSplit ? `<div class="card" style="margin-bottom:12px;border-color:var(--warn)"><b>Old and new SH figures need the latest WebApp.gs.</b> Paste it in Apps Script, then Deploy → Manage deployments → pencil → New version.</div>` : ""}
     <div class="tbl-wrap" style="margin-bottom:22px"><div class="tbl-head"><h3>By cluster</h3><div class="controls"><button class="ci-btn" id="ci-csv1">Download CSV</button></div></div>
       <div style="overflow:auto;max-height:520px"><table class="ci-tbl" id="ci-t1"></table></div></div>
     <div class="tbl-wrap"><div class="tbl-head"><h3>By person <span id="ci-t2n" style="font-weight:500;font-size:13px"></span></h3><div class="controls"><button class="ci-btn" id="ci-csv2">Download CSV</button></div></div>
       <div style="overflow:auto;max-height:520px"><table class="ci-tbl" id="ci-t2"></table></div></div>
-    <p class="ci-note">New SH = joined under ${ciState.newDays} days ago. The big number on each card is cost ÷ visits.${Math.abs(P.ven.cost) >= 1 ? ` Vendor & others (${ciRs(P.ven.cost)}, ${inr(P.ven.visits)} visits) is in the overall CPV but not in the SH groups.` : ""}${P.nw.n && Math.abs(P.nw.cost - N.ec - N.lc) >= 1 ? ` All new SHs together are ${ciRs(P.nw.cost)} and ${inr(P.nw.visits)} visits in the sheet; the two groups come from the person list, so they differ by ${ciRs(P.nw.cost - N.ec - N.lc)} until the Summary of SH Mastersheet is refreshed.` : ""}</p>`;
+    <p class="ci-note">New SH = joined under ${ciState.newDays} days ago. The big number on each card is cost ÷ visits. Old SHs, new SHs and vendor & others add up exactly to the total cost and visits. Visits count in the cluster where the visit was done, but the person list shows each SH under the home cluster with all visits, so its total is different.</p>`;
   ciTable1(table, T, B, P, N); ciTable2(rows);
   document.getElementById("ci-csv1").addEventListener("click", () => ciCsv("cluster_split", ciC1().map(c => c.l2 || c.l), ciLast1.map(r => ciC1().map(c => r[c.k]))));
   document.getElementById("ci-csv2").addEventListener("click", () => ciCsv("sh_list", ciCols2.map(c => c.l), ciLast2.map(r => ciCols2.map(c => r[c.k]))));
@@ -4807,9 +4811,9 @@ function ciDraw() {
 const CI_GROUPS = [["all", "All SHs"], ["early", "New, first 10 days"], ["late", "New, over 10 days"], ["old", "Old"]];
 const ciSum = (l, f) => l.reduce((t, r) => t + (f(r) || 0), 0);
 const ciGroup = r => r.kind === "new" ? (r.avail > 10 ? "late" : "early") : "old";
-function ciNew10(rows) {   // new SHs, same as Old_New_SH_Summary P51:V53
-  const l = rows.filter(r => r.kind === "new" && r.type !== "CM"), e = l.filter(r => ciGroup(r) === "early"), t = l.filter(r => ciGroup(r) === "late"), c = x => ciSum(x, r => r.full), v = x => ciSum(x, r => r.visits);
-  return { en: e.length, ec: c(e), ev: v(e), ecpv: ciDiv(c(e), v(e)), ln: t.length, lc: c(t), lv: v(t), lcpv: ciDiv(c(t), v(t)) };
+function ciNew10(rows, p) {   // same as Old_New_SH_Summary P51:V55: over 10 days = new SH total minus first 10 days, so the parts add up exactly
+  const l = rows.filter(r => r.kind === "new" && r.type !== "CM"), e = l.filter(r => ciGroup(r) === "early"), ec = ciSum(e, r => r.full), ev = ciSum(e, r => r.visits), lc = p.nw.cost - ec, lv = p.nw.visits - ev;
+  return { en: e.length, ec: ec, ev: ev, ecpv: ciDiv(ec, ev), ln: l.length - e.length, lc: lc, lv: lv, lcpv: ciDiv(lc, lv) };
 }
 
 // ── tables ──
@@ -4824,6 +4828,7 @@ const ciCols1 = [
   { k: "en", l: "SHs", l2: "New first 10 days: SHs", f: inr, g: 1, on: "early" }, { k: "ec", l: "Cost", l2: "New first 10 days: cost", f: ciShort, on: "early" }, { k: "ev", l: "Visits", l2: "New first 10 days: visits", f: inr, on: "early" },
   { k: "ln", l: "SHs", l2: "New over 10 days: SHs", f: inr, g: 1, on: "late" }, { k: "lc", l: "Cost", l2: "New over 10 days: cost", f: ciShort, on: "late" }, { k: "lv", l: "Visits", l2: "New over 10 days: visits", f: inr, on: "late" }, { k: "lcpv", l: "CPV", l2: "New over 10 days: CPV", f: ciRs, big: 1, on: "late" },
   { k: "on", l: "SHs", l2: "Old: SHs", f: inr, g: 1, on: "old" }, { k: "oc", l: "Cost", l2: "Old: cost", f: ciShort, on: "old" }, { k: "ov", l: "Visits", l2: "Old: visits", f: inr, on: "old" }, { k: "ocpv", l: "CPV", l2: "Old: CPV", f: ciRs, big: 1, on: "old" },
+  { k: "vc", l: "Cost", l2: "Vendor & others: cost", f: ciShort, g: 1, on: "ven" }, { k: "vv", l: "Visits", l2: "Vendor & others: visits", f: inr, on: "ven" },
 ];
 const ciC1 = () => ciCols1.filter(c => !c.on || ciState.g === "all" || c.on === ciState.g);
 const ciCols2 = [
@@ -4847,7 +4852,7 @@ function ciBindSort(el, kKey, aKey, again) {
   });
 }
 function ciTable1(rows, T, B, P, N) {
-  const C = ciC1(), G = [["Overall", 4]].concat([["New, first 10 days", 3, "early"], ["New, over 10 days", 4, "late"], ["Old SHs", 4, "old"]].filter(x => ciState.g === "all" || ciState.g === x[2]));
+  const C = ciC1(), G = [["Overall", 4]].concat([["New, first 10 days", 3, "early"], ["New, over 10 days", 4, "late"], ["Old SHs", 4, "old"], ["Vendor & others", 2, "ven"]].filter(x => ciState.g === "all" || ciState.g === x[2]));
   ciLast1 = ciSort(rows, ciState.sort, ciState.asc);
   const cell = (c, r) => `<td class="${c.left ? "l" : ""}${c.g ? " gl" : ""}${c.big ? " big" : ""}">${c.f ? c.f(r[c.k]) : escHtml(r[c.k])}</td>`;
   const tot = Object.assign({ cluster: `Combined (${rows.length})` }, ciAct(B), ciRow(T, P), N);
