@@ -4804,7 +4804,7 @@ function ciDraw() {
       ${card("early", "New SH CPV, first 10 days", ciRs(N.ecpv), [["SHs", inr(N.en)], ["Cost", ciShort(N.ec)], ["Visits", inr(N.ev)]], "Q52, R52, T52")}
       ${card("late", "New SH CPV, over 10 days", ciRs(N.lcpv), [["SHs", inr(N.ln)], ["Cost", ciShort(N.lc)], ["Visits", inr(N.lv)]], "Q53, R53, T53")}
       ${card("old", "Old SH CPV", ciRs(ciCpv(P.old)), [["SHs", inr(P.old.n)], ["Cost", ciShort(P.old.cost)], ["Visits", inr(P.old.visits)]], "K12, L12, M12, N12")}
-      ${card("ven", "Vendor & others CPV", ciRs(ciCpv(P.ven)), [["Cost", ciShort(P.ven.cost)], ["Visits", inr(P.ven.visits)]], "S12, T12, U12")}
+      ${card("ven", "Vendor CPV", ciRs(ciCpv(P.ven)), [["Cost", ciShort(P.ven.cost)], ["Visits", inr(P.ven.visits)]], "S12, T12, U12")}
     </div>
     <p class="ci-sum"><b>Visits:</b> ${inr(N.ev)} + ${inr(N.lv)} + ${inr(P.old.visits)} + ${inr(P.ven.visits)} = <b>${inr(B.visitsAdj)}</b><span><b>Cost:</b> ${ciRs(N.ec)} + ${ciRs(N.lc)} + ${ciRs(P.old.cost)} + ${ciRs(P.ven.cost)} = <b>${ciRs(B.costSheet)}</b></span></p>`}
     ${noSplit ? `<div class="card" style="margin-bottom:12px;border-color:var(--warn)"><b>Old and new SH figures need the latest WebApp.gs.</b> Paste it in Apps Script, then Deploy → Manage deployments → pencil → New version.</div>` : ""}
@@ -4812,7 +4812,7 @@ function ciDraw() {
       <div style="overflow:auto;max-height:520px"><table class="ci-tbl" id="ci-t1"></table></div></div>
     <div class="tbl-wrap"><div class="tbl-head"><h3>By person <span class="ci-h">· ${showing}<span id="ci-t2n"></span></span></h3><div class="controls"><button class="ci-btn" id="ci-csv2">Download CSV</button></div></div>
       <div style="overflow:auto;max-height:520px"><table class="ci-tbl" id="ci-t2"></table></div></div>
-    <p class="ci-note">New SH = joined under ${ciState.newDays} days ago. The big number on each card is cost ÷ visits. Old SHs, new SHs and vendor & others add up exactly to the total cost and visits. Visits count in the cluster where the visit was done, but the person list shows each SH under the home cluster with all visits, so its total is different.</p>`;
+    <p class="ci-note">New SH = joined under ${ciState.newDays} days ago. The big number on each card is cost ÷ visits. Old SHs, new SHs and vendor add up exactly to the total cost and visits. Visits count in the cluster where the visit was done, but the person list shows each SH under the home cluster with all visits, so its total is different.</p>`;
   ciTable1(only ? table.filter(r => r.pn > 0 || r.pv > 0) : table, T, B, P, N, K); ciTable2(rows);
   document.getElementById("ci-csv1").addEventListener("click", () => ciCsv("cluster_split", ciC1().map(c => c.l2 || c.l), ciLast1.map(r => ciC1().map(c => r[c.k]))));
   document.getElementById("ci-csv2").addEventListener("click", () => ciCsv("sh_list", ciCols2.map(c => c.l), ciLast2.map(r => ciCols2.map(c => r[c.k]))));
@@ -4861,7 +4861,7 @@ const ciCols1 = [
   { k: "en", l: "SHs", l2: "New first 10 days: SHs", f: inr, g: 1, on: "early" }, { k: "ec", l: "Cost", l2: "New first 10 days: cost", f: ciShort, on: "early" }, { k: "ev", l: "Visits", l2: "New first 10 days: visits", f: inr, on: "early" },
   { k: "ln", l: "SHs", l2: "New over 10 days: SHs", f: inr, g: 1, on: "late" }, { k: "lc", l: "Cost", l2: "New over 10 days: cost", f: ciShort, on: "late" }, { k: "lv", l: "Visits", l2: "New over 10 days: visits", f: inr, on: "late" }, { k: "lcpv", l: "CPV", l2: "New over 10 days: CPV", f: ciRs, big: 1, on: "late" },
   { k: "on", l: "SHs", l2: "Old: SHs", f: inr, g: 1, on: "old" }, { k: "oc", l: "Cost", l2: "Old: cost", f: ciShort, on: "old" }, { k: "ov", l: "Visits", l2: "Old: visits", f: inr, on: "old" }, { k: "ocpv", l: "CPV", l2: "Old: CPV", f: ciRs, big: 1, on: "old" },
-  { k: "vc", l: "Cost", l2: "Vendor & others: cost", f: ciShort, g: 1, on: "ven" }, { k: "vv", l: "Visits", l2: "Vendor & others: visits", f: inr, on: "ven" },
+  { k: "vc", l: "Cost", l2: "Vendor: cost", f: ciShort, g: 1, on: "ven" }, { k: "vv", l: "Visits", l2: "Vendor: visits", f: inr, on: "ven" },
 ];
 const ciColsF = [
   { k: "cluster", l: "Cluster", left: 1 }, { k: "pn", l: "SHs", f: inr, g: 1 }, { k: "ph", l: "New Hiring Cost", f: v => v > 0 ? ciRs(v) : "—" }, { k: "pc", l: "Cost", f: ciRs }, { k: "pv", l: "Visits", f: inr }, { k: "pcpv", l: "CPV", f: ciRs, big: 1 },
@@ -4889,7 +4889,7 @@ function ciBindSort(el, kKey, aKey, again) {
   });
 }
 function ciTable1(rows, T, B, P, N, K) {
-  const C = ciC1(), G = ciOnly() ? [["Filtered SHs", 5], ["Whole cluster", 2]] : [["Overall", 4], ["New, first 10 days", 3], ["New, over 10 days", 4], ["Old SHs", 4], ["Vendor & others", 2]], sk = C.some(c => c.k === ciState.sort) ? ciState.sort : "pc";
+  const C = ciC1(), G = ciOnly() ? [["Filtered SHs", 5], ["Whole cluster", 2]] : [["Overall", 4], ["New, first 10 days", 3], ["New, over 10 days", 4], ["Old SHs", 4], ["Vendor", 2]], sk = C.some(c => c.k === ciState.sort) ? ciState.sort : "pc";
   ciLast1 = ciSort(rows, sk, ciState.asc);
   const cell = (c, r) => `<td class="${c.left ? "l" : ""}${c.g ? " gl" : ""}${c.big ? " big" : ""}">${c.f ? c.f(r[c.k]) : r.combined ? escHtml(r[c.k]) : `<button class="ci-cl" data-cl="${escHtml(r[c.k])}">${escHtml(r[c.k])}</button>`}</td>`;
   const tot = Object.assign({ cluster: `Total (${rows.length})`, combined: 1 }, ciAct(B), ciRow(T, P), N, K);
