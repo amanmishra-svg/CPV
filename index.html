@@ -363,6 +363,7 @@ tbody tr:last-child td{border-bottom:0}
       <div class="month-tabs" role="tablist" id="month-tabs">
         <button class="month-tab" data-month="november">November</button>
         <button class="month-tab active" data-month="december">December</button>
+        <button class="month-tab" data-month="january">January</button>
       </div>
       <div class="tabs" role="tablist">
         <button class="tab active" data-tab="overview">B2C Overview</button>
@@ -408,7 +409,8 @@ tbody tr:last-child td{border-bottom:0}
 // Until you do, the dashboard renders from embedded sample data.
 const MONTH_URLS = {
   november: "https://script.google.com/macros/s/AKfycbzwRv4tLJp_E-yu8QIL2qzRBepce7en_8JdKCaWYYiIzdhGhZZ7ZaZA-RJQj_qt0zv4mg/exec",
-  december: "https://script.google.com/macros/s/AKfycbyKQz98DWWKhAaCV4MHY8OwSVwbI4eLxVD8Is3mnI9qZTSzPly7QHX7Lft20d1Fd2Cr/exec"
+  december: "https://script.google.com/macros/s/AKfycbyKQz98DWWKhAaCV4MHY8OwSVwbI4eLxVD8Is3mnI9qZTSzPly7QHX7Lft20d1Fd2Cr/exec",
+  january:  "https://script.google.com/macros/s/AKfycbxqy0WLSZKy95oN8cx2f6TleK7CCDbJDdXEi4uyA_p2jvbJq5anHs4tPnRCUuL3xPS6uA/exec"
 };
 // Used only when the link above cannot be read, so the other tabs keep working.
 const BACKUP_URLS = {
