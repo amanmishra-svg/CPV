@@ -412,6 +412,12 @@ const MONTH_URLS = {
   december: "https://script.google.com/macros/s/AKfycbyKQz98DWWKhAaCV4MHY8OwSVwbI4eLxVD8Is3mnI9qZTSzPly7QHX7Lft20d1Fd2Cr/exec",
   january:  "https://script.google.com/macros/s/AKfycbxqy0WLSZKy95oN8cx2f6TleK7CCDbJDdXEi4uyA_p2jvbJq5anHs4tPnRCUuL3xPS6uA/exec"
 };
+// Month and year shown for each tab. When a new month is added, add its line here too.
+const MONTH_LABELS = {
+  november: "November 2026",
+  december: "December 2026",
+  january:  "January 2027"
+};
 // Used only when the link above cannot be read, so the other tabs keep working.
 const BACKUP_URLS = {
   december: "https://script.google.com/macros/s/AKfycbzS7lxrnOD6RtdEswywSO0bMrWE_pCGzj6MzKujRZGBptQnZT61uktpNkJelwnIdFgy/exec"
@@ -429,15 +435,32 @@ const WEB_APP_URL = MONTH_URLS[currentMonthKey];   // ← kept for backward-comp
 let DATA = null;
 const dataCache = {}; // month key -> loaded payload, so re-switching doesn't refetch
 
+// The tab decides the month and year, so an old label left in a copied sheet cannot show the wrong year.
+function applyMonthLabel_(raw, monthKey) {
+  const label = MONTH_LABELS[monthKey];
+  if (!raw || !label) return;
+  raw.meta = raw.meta || {};
+  if (raw.meta.sheetMonth === undefined) raw.meta.sheetMonth = raw.meta.month || "";
+  raw.meta.month = label;
+  if (raw.shCostsMeta) raw.shCostsMeta.month = label;
+}
+// Says so when the sheet behind a tab is labelled as a different month (for example December data on the January link).
+function monthMismatch_(raw) {
+  const m = (raw && raw.meta) || {}, a = String(m.sheetMonth || "").trim().split(/\s+/)[0].toLowerCase(), b = String(m.month || "").split(" ")[0].toLowerCase();
+  return MONTH_NAMES.includes(a) && a !== b ? " · sheet is labelled " + m.sheetMonth : "";
+}
+
 async function loadData(monthKey) {
   monthKey = monthKey || currentMonthKey;
+  const isOpen = () => monthKey === currentMonthKey;   // false if another month was clicked while this one was loading
+  const setStatus = (...a) => { if (isOpen()) showStatus(...a); };
   const mainUrl = MONTH_URLS[monthKey], backupUrl = BACKUP_URLS[monthKey];
   let url = mainUrl;
 
   if (dataCache[monthKey]) {
     RAW = dataCache[monthKey];
     applySohView();
-    setStatus("LIVE", "as of " + (RAW.meta && RAW.meta.asOf ? new Date(RAW.meta.asOf).toLocaleString() : "now"), false);
+    setStatus("LIVE", "as of " + (RAW.meta && RAW.meta.asOf ? new Date(RAW.meta.asOf).toLocaleString() : "now") + monthMismatch_(RAW), false);
     return true;
   }
 
@@ -480,11 +503,13 @@ async function loadData(monthKey) {
       catch (_) { throw new Error(/<html/i.test(text) ? "got an HTML page, not JSON — check deployment access" : "invalid JSON response"); }
       if (json.error) throw new Error(json.error);
       if (url !== mainUrl) json.__backupLink = true;
-      RAW = json;
+      applyMonthLabel_(json, monthKey);
       dataCache[monthKey] = json;
+      if (!isOpen()) return true;
+      RAW = json;
       applySohView();
       setStatus("LIVE", "as of " + (json.meta && json.meta.asOf ? new Date(json.meta.asOf).toLocaleString() : "now")
-                        + (attempt > 1 ? " · loaded on attempt " + attempt : ""), false);
+                        + (attempt > 1 ? " · loaded on attempt " + attempt : "") + monthMismatch_(json), false);
       return true;
     } catch (e) {
       clearTimeout(timer);
@@ -496,6 +521,7 @@ async function loadData(monthKey) {
     }
   }
 
+  if (!isOpen()) return false;
   DATA = null; RAW = null;
   lastLoadError = lastErr && lastErr.message ? lastErr.message : "unknown error";
   lastLoadUrl = url;
@@ -508,6 +534,7 @@ let lastLoadError = "";
 async function retryLoad(monthKey) {
   document.getElementById("app").innerHTML = `<div class="loading"><span class="spin"></span>Loading data…</div>`;
   const ok = await loadData(monthKey);
+  if (monthKey !== currentMonthKey) return;
   if (!ok) { showLoadError(monthKey); return; }
   renderHeader();
   destroyCharts();
@@ -548,7 +575,7 @@ function showLoadError(monthKey) {
 }
 
 
-function setStatus(text, detail, isOffline) {
+function showStatus(text, detail, isOffline) {
   document.getElementById("status-dot").classList.toggle("off", !!isOffline);
   document.getElementById("status-text").textContent = text;
   document.getElementById("status-detail").textContent = detail;
@@ -4955,9 +4982,11 @@ document.addEventListener("change", e => {
 async function switchMonth(monthKey) {
   if (monthKey === currentMonthKey) return;
   currentMonthKey = monthKey;
+  document.getElementById("hdr-month").textContent = "— " + (MONTH_LABELS[monthKey] || "");
   document.querySelectorAll(".month-tab").forEach(t => t.classList.toggle("active", t.dataset.month === monthKey));
   document.getElementById("app").innerHTML = `<div class="loading"><span class="spin"></span>Loading data…</div>`;
   const ok = await loadData(monthKey);
+  if (monthKey !== currentMonthKey) return;   // another month was clicked meanwhile
   if (!ok) { destroyCharts(); showLoadError(monthKey); return; }
   renderHeader();
   destroyCharts();
@@ -4974,7 +5003,10 @@ document.querySelectorAll(".month-tab").forEach(t => {
 (async () => {
   setChartDefaults();
   document.getElementById("app").innerHTML = `<div class="loading"><span class="spin"></span>Loading data…</div>`;
-  const ok = await loadData(currentMonthKey);
+  const bootMonth = currentMonthKey;
+  document.getElementById("hdr-month").textContent = "— " + (MONTH_LABELS[bootMonth] || "");
+  const ok = await loadData(bootMonth);
+  if (bootMonth !== currentMonthKey) return;   // another month was clicked meanwhile
   if (!ok) { showLoadError(currentMonthKey); return; }
   renderHeader();
   switchTab("overview");
