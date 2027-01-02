@@ -3453,22 +3453,27 @@ function renderPMACluster(clusterName) {
 
       ${(() => {
         const hr = historyRow(clusterName, "pm"); if (!hr || !hr.length) return "";
+        // Live month bar: same basis as the history (PM + NHC), read from this month's sheet
+        const liveName = String(DATA.meta.month || "").trim().split(/\s+/)[0];
+        const liveCpv = +c.cpvPMGross > 0 ? +c.cpvPMGross : null;
+        const liveAdded = !!(liveName && liveCpv !== null && !hr.some(x => String(x.month).toLowerCase().indexOf(liveName.toLowerCase()) === 0));
+        if (liveAdded) hr.push({ month: liveName, value: liveCpv, live: true });
         const vals = hr.map(x => x.value).filter(v => typeof v === "number" && v > 0);
         if (!vals.length) return "";
         const bp = bestPM(clusterName);
-        const current = cpvPM > 0 ? cpvPM : null;
+        const current = liveCpv;
         const vsBest = (current !== null && bp) ? (current - bp.pm) : null;
         const min = Math.min(...vals, current || Infinity), max = Math.max(...vals, current || 0);
         const range = Math.max(1, max - min);
         const barCells = hr.map(x => {
           if (x.value === null) return `<td style="text-align:center;padding:6px 10px;color:var(--ink-4)">—</td>`;
           const h = Math.max(6, Math.round((x.value - min) / range * 44) + 4);
-          const isBest = bp && Math.round(x.value) === Math.round(bp.pm);
-          const col = isBest ? "var(--good)" : "var(--ss-navy)";
+          const isBest = !x.live && bp && Math.round(x.value) === Math.round(bp.pm);
+          const col = x.live ? "var(--ss-amber)" : isBest ? "var(--good)" : "var(--ss-navy)";
           return `<td style="text-align:center;padding:4px 8px;vertical-align:bottom">
             <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
               <div style="font-size:11px;font-weight:600;color:${col}">₹${inr(Math.round(x.value))}</div>
-              <div style="width:28px;height:${h}px;background:${col};border-radius:3px 3px 0 0;opacity:${isBest?1:0.7}"></div>
+              <div style="width:28px;height:${h}px;background:${col};border-radius:3px 3px 0 0;opacity:${isBest||x.live?1:0.7}"></div>
               ${isBest?'<div style="font-size:9px;font-weight:700;color:var(--good)">BEST</div>':''}
             </div></td>`;
         }).join("");
@@ -3487,7 +3492,7 @@ function renderPMACluster(clusterName) {
               <tr>${headCells}</tr>
             </tbody>
           </table>
-          <div style="margin-top:8px;font-size:10.5px;color:var(--ink-4)">All values from Historical CPV sheet · "*" = restated month</div>
+          <div style="margin-top:8px;font-size:10.5px;color:var(--ink-4)">Past months from Historical CPV sheet · "*" = restated month${liveAdded ? ` · ${liveName} is live: ₹${inr(Math.round(cpvPM))} ex-NHC + NHC = ₹${inr(Math.round(liveCpv))}` : ""}</div>
         </div>`;
       })()}
 
